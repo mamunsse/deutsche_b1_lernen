@@ -7,6 +7,7 @@ import {
 import { EXAM } from "../data/exam.js";
 import { MOCKTESTS, mockById } from "../data/mocktests.js";
 import { initExam, viewModell, afterModell, leaveModell, examList } from "./exam.js";
+import { initWords, viewWords, afterWords } from "./words.js";
 import { renderSchreiben, leaveSchreiben } from "./schreiben.js";
 
 const $view = document.getElementById("view");
@@ -25,6 +26,7 @@ const ICONS = {
   list: '<path d="M8 6h13M8 12h13M8 18h13" fill="none"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
   more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   exam: '<path d="M4 20h4L19 9l-4-4L4 16z" fill="none"/><path d="M13.5 6.5l4 4" fill="none"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2" fill="none"/><path d="M5 15V6a2 2 0 0 1 2-2h8" fill="none"/>',
   check: '<path d="M5 12l5 5 9-10" fill="none"/>',
 };
 const icon = (name, label = "") =>
@@ -59,7 +61,7 @@ function parseHash() {
 
 const NAV = [
   { href: "#/", key: "", label: "Start", icon: "home" },
-  { href: "#/lernen", key: "lernen", label: "Lernen", icon: "list" },
+  { href: "#/lernen", key: "lernen", label: "Wörter", icon: "list" },
   { href: "#/ueben", key: "ueben", label: "Üben", icon: "cards" },
   { href: "#/grammatik", key: "grammatik", label: "Grammatik", icon: "book" },
   { href: "#/pruefung", key: "pruefung", label: "Prüfung", icon: "exam" },
@@ -86,7 +88,7 @@ function route() {
   let html;
   switch (a) {
     case undefined: html = viewHome(); break;
-    case "lernen": html = b ? viewTopic(b, params) : viewTopics(); break;
+    case "lernen": html = b ? viewTopic(b, params) : viewWords(); break;
     case "ueben": html = b === "los" ? viewSession() : viewPracticeSetup(params); break;
     case "grammatik": html = b ? viewLesson(b) : viewGrammarList(); break;
     case "gespeichert": html = viewSaved(); break;
@@ -102,10 +104,12 @@ function route() {
   $view.innerHTML = html;
   if (a === "schreiben") renderSchreiben(document.getElementById("schreiben"), parts);
   if (a === "modell") afterModell();
+  if (a === "lernen" && !b) afterWords();
   if (!(a === "ueben" && b === "los")) window.scrollTo(0, 0);
   afterRender(a, b);
 }
 window.addEventListener("hashchange", route);
+initWords({ icon, rerender: route });
 initExam({
   header, icon, itemRow, toast,
   go(hash) {
@@ -234,33 +238,6 @@ function topicTile(t) {
   </a></li>`;
 }
 
-function viewTopics() {
-  const groups = [
-    ["alltag", "Alltagsthemen"],
-    ["pruefung", "Redemittel für die Prüfung"],
-  ];
-  return `<section class="page">
-    ${header("Lernen", "", "Wähle ein Thema – Sätze und Wörter mit Übersetzung")}
-    ${groups
-      .map(
-        ([g, label]) => `<h2>${label}</h2><ul class="topic-list">
-        ${TOPICS.filter((t) => t.group === g)
-          .map((t) => {
-            const items = ITEMS.filter((i) => i.topic === t.id);
-            const st = statsFor(items);
-            return `<li><a href="#/lernen/${t.id}">
-              <span class="tile-ic" aria-hidden="true">${t.icon}</span>
-              <span class="tl-main"><span class="tile-t">${esc(t.de)}</span><span class="tile-s">${esc(t.en)} · ${items.length} Karten</span></span>
-              <span class="tl-prog">${bar(st.learned, st.total)}</span>
-            </a></li>`;
-          })
-          .join("")}
-      </ul>`
-      )
-      .join("")}
-  </section>`;
-}
-
 function viewTopic(id, params) {
   const t = topicById[id];
   if (!t) return `<section class="page">${header("Thema nicht gefunden", "#/lernen")}</section>`;
@@ -295,7 +272,7 @@ let setup = null;
 function defaultSetup(params) {
   return {
     src: params.src || (params.topic || params.grammar ? "all" : dueItems().length ? "due" : "new"),
-    topics: params.topic ? [params.topic] : [],
+    topics: params.topic ? params.topic.split(",") : [],
     grammar: params.grammar || "",
     kind: params.kind || "s",
     direction: state.settings.direction,
@@ -336,7 +313,7 @@ function viewPracticeSetup(params) {
       </fieldset>
       <fieldset><legend>Inhalt</legend>
         ${opt("kind", "s", "Sätze")}
-        ${opt("kind", "w", "Wörter mit Artikel")}
+        ${opt("kind", "w", "Wörter")}
         ${opt("kind", "both", "Beides")}
       </fieldset>
       <fieldset><legend>Richtung</legend>
@@ -441,7 +418,7 @@ function viewSession() {
     <article class="flash ${revealed ? "revealed" : ""}" aria-live="polite">
       <p class="flash-meta">${topic ? `${topic.icon} ${esc(topic.de)}` : item.grammar[0] ? `📘 ${esc(grammarById[item.grammar[0]].de)}` : ""}
         ${card ? `<span class="box">Kasten ${card.box}</span>` : `<span class="box new">neu</span>`}</p>
-      <p class="flash-q">${enToDe ? (item.kind === "w" ? "Wie heißt das auf Deutsch – mit Artikel?" : "Wie sagt man das auf Deutsch?") : "Was bedeutet das?"}</p>
+      <p class="flash-q">${enToDe ? (item.kind === "w" ? (item.plural ? "Wie heißt das auf Deutsch – mit Artikel?" : "Wie heißt das auf Deutsch?") : "Wie sagt man das auf Deutsch?") : "Was bedeutet das?"}</p>
       <p class="prompt ${enToDe ? "en" : "de"}" lang="${enToDe ? "en" : "de"}">${esc(promptText)}
         ${!enToDe && canSpeak() ? `<button class="iconbtn" data-action="speak-text" data-text="${esc(item.de)}" aria-label="Vorlesen">${icon("speak")}</button>` : ""}</p>
 
@@ -941,8 +918,13 @@ document.addEventListener("click", (e) => {
       el.setAttribute("aria-pressed", on);
       el.setAttribute("aria-label", on ? "Gespeichert" : "Speichern");
       toast(on ? "Gespeichert" : "Aus der Liste entfernt");
+      const counter = document.getElementById("v-saved");
+      if (counter) counter.textContent = Object.keys(state.saved).length;
       break;
     }
+    case "copy":
+      navigator.clipboard?.writeText(itemById[id].de).then(() => toast("Kopiert"), () => toast("Kopieren nicht möglich"));
+      break;
     case "peek":
       row.classList.toggle("peek");
       break;

@@ -9,6 +9,7 @@ import { GRAMMAR_1 } from "../../public/assets/data/grammar1.js";
 import { GRAMMAR_2 } from "../../public/assets/data/grammar2.js";
 import { SENTENCES } from "../../public/assets/data/sentences.js";
 import { WORDS } from "../../public/assets/data/words.js";
+import { VOCAB } from "../../public/assets/data/vocab.js";
 import { topicById } from "../../public/assets/data/topics.js";
 
 const lessons = new Set([...GRAMMAR_1, ...GRAMMAR_2].map((g) => g.id));
@@ -81,6 +82,23 @@ test("Sprachbausteine tests are consistent", () => {
 test("sentences and words point to real topics and lessons", () => {
   for (const t of [...Object.keys(SENTENCES), ...Object.keys(WORDS)]) assert.ok(topicById[t], t);
   for (const s of Object.values(SENTENCES).flat()) s[2].forEach((g) => assert.ok(lessons.has(g), `${s[0]}: ${g}`));
+});
+
+test("vocabulary has no duplicates, and every topic has sentences", () => {
+  const seen = new Set();
+  const add = (k) => { assert.ok(!seen.has(k), `duplicate: ${k}`); seen.add(k); };
+  for (const [t, l] of Object.entries(WORDS)) l.forEach((w) => add(`${t}: ${w[0]} ${w[1]}`));
+  for (const [t, v] of Object.entries(VOCAB)) {
+    assert.ok(topicById[t], t);
+    v.words.forEach((w) => {
+      assert.ok(w[0] && w[1]);
+      add(`${t}: ${w[0]}`);
+      assert.equal(/^(der|die|das) [A-ZÄÖÜ]\S*$/.test(w[0]), w.length === 3, `plural missing or wrong: ${w[0]}`);
+    });
+    (v.sentences || []).forEach((s) => s[2].forEach((g) => assert.ok(lessons.has(g), g)));
+    assert.ok((SENTENCES[t]?.length || 0) + (v.sentences?.length || 0) >= 6, t);
+  }
+  [...Object.values(SENTENCES).flat(), ...Object.values(VOCAB).flatMap((v) => v.sentences || [])].forEach((s) => add(s[0]));
 });
 
 test("offline list contains every file, and every listed file exists", () => {

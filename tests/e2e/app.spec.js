@@ -32,7 +32,7 @@ async function fill(page, pid) {
 }
 
 test("every screen opens with the right title and without sideways scrolling", async ({ page }) => {
-  const screens = { "": "Deutsch B1", lernen: "Lernen", "lernen/wohnen": "Wohnen", ueben: "Üben", grammatik: "Grammatik", "grammatik/passiv": "Passiv", pruefung: "Prüfung", "pruefung/info": "telc Deutsch B1", test: "Modelltests", "test/test1": "Modelltest 1", schreiben: "Schreiben", "schreiben/guide": "Strategie", "schreiben/1/a": "Neue Arbeit", "modell/exam1": "Prüfung 1", mehr: "Mehr", gespeichert: "Gespeichert", fortschritt: "Fortschritt", einstellungen: "Einstellungen" };
+  const screens = { "": "Deutsch B1", lernen: "Wörter", "lernen/charakter": "Charakter", "lernen/wohnen": "Wohnen", ueben: "Üben", grammatik: "Grammatik", "grammatik/passiv": "Passiv", pruefung: "Prüfung", "pruefung/info": "telc Deutsch B1", test: "Modelltests", "test/test1": "Modelltest 1", schreiben: "Schreiben", "schreiben/guide": "Strategie", "schreiben/1/a": "Neue Arbeit", "modell/exam1": "Prüfung 1", mehr: "Mehr", gespeichert: "Gespeichert", fortschritt: "Fortschritt", einstellungen: "Einstellungen" };
   for (const p of PARTS) for (const t of ["", "?tab=en", "?tab=loesung", "?tab=grammatik", "?tab=woerter"]) screens[`modell/exam1/ueben/${p.id}${t}`] = p.name;
   await page.goto("/");
   for (const [hash, title] of Object.entries(screens)) {
@@ -53,10 +53,37 @@ test("practice: check a part, see mistakes, save a word", async ({ page }) => {
   await expect(page.locator("#ex-result")).toContainText("4 von 5 richtig");
   await page.getByRole("link", { name: "Lösung" }).click();
   await expect(page.locator(".tag.bad")).toHaveCount(1);
-  await page.getByRole("link", { name: "Wörter" }).click();
+  await page.locator(".ex-tabs").getByRole("link", { name: "Wörter" }).click();
   await page.locator('[data-action="save"]').first().click();
   await page.goto("/#/gespeichert");
   await expect(page.locator(".items .row")).toHaveCount(1);
+});
+
+test("words page: save, search, hide German, filter, test", async ({ page }) => {
+  await page.goto("/#/lernen");
+  await page.locator('#v-charakter [data-action="save"]').first().click();
+  await expect(page.locator("#v-saved")).toHaveText("1");
+  await page.locator("#v-search").fill("unzuverlässig");
+  await expect(page.locator(".v-card:visible")).toHaveCount(1);
+  await page.locator("#v-search").fill("qqq");
+  await expect(page.locator("#v-empty")).toBeVisible();
+  await page.locator("#v-search").fill("");
+  const de = page.locator("#v-charakter .de").first();
+  await page.locator('.v-bar [data-setting="hideDe"]').check();
+  await expect(de).toHaveCSS("color", "rgba(0, 0, 0, 0)");
+  await de.click();
+  await expect(de).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
+  await page.locator("#v-menu summary").click();
+  await page.locator('[data-action="v-none"]').click();
+  await expect(page.locator(".v-card")).toHaveCount(0);
+  await page.locator('[data-vtopic="charakter"]').click();
+  await page.locator('[data-vtopic="stadt"]').click();
+  await expect(page.locator(".v-card")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await page.locator(".v-test").click();
+  await expect(page.locator('input[name="topics"]:checked')).toHaveCount(2);
+  await page.locator("#startbtn").click();
+  await expect(page.locator(".flash")).toBeVisible();
 });
 
 test("simulation: full exam from start to pass", async ({ page }) => {

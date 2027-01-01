@@ -104,7 +104,7 @@ body.in-session main { padding-bottom: 0; }
 @media (min-width: 900px) {
   .shell { display: grid; grid-template-columns: 220px 1fr; }
   .nav {
-    position: sticky; top: 0; inset: auto; height: 100vh; padding: 28px 12px;
+    position: sticky; inset: 0 auto auto auto; height: 100vh; padding: 28px 12px;
     display: flex; flex-direction: column; gap: 4px;
     border-top: 0; border-right: 1px solid var(--line);
   }

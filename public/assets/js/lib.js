@@ -4,6 +4,7 @@ import { SENTENCES } from "../data/sentences.js";
 import { WORDS } from "../data/words.js";
 import { GRAMMAR_1 } from "../data/grammar1.js";
 import { GRAMMAR_2 } from "../data/grammar2.js";
+import { VOCAB } from "../data/vocab.js";
 import { EXAMS } from "../data/exams/index.js";
 
 export { TOPICS, topicById };
@@ -34,6 +35,13 @@ for (const [topic, list] of Object.entries(WORDS)) {
     const plural = pl === null ? "nur Plural" : pl === "" ? "kein Plural" : `die ${pl}`;
     ITEMS.push({ id: `w-${hash(de + topic)}`, kind: "w", de, en, topic, grammar: [], plural });
   }
+}
+for (const [topic, { words, sentences = [] }] of Object.entries(VOCAB)) {
+  for (const [de, en, pl] of words) {
+    const plural = pl === undefined ? undefined : pl === null ? "nur Plural" : pl === "" ? "kein Plural" : `die ${pl}`;
+    ITEMS.push({ id: `w-${hash(de + topic)}`, kind: "w", de, en, topic, grammar: [], plural });
+  }
+  for (const [de, en, grammar] of sentences) ITEMS.push({ id: `s-${hash(de)}`, kind: "s", de, en, topic, grammar });
 }
 for (const g of GRAMMAR) {
   for (const [de, en] of g.examples) {

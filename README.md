@@ -24,6 +24,8 @@ There is no build step. Everything in `public/` is served as it is.
 | `public/assets/data/mocktests.js` | Sprachbausteine tests |
 | `public/assets/data/writing.js` | Writing tasks with model answers |
 | `public/assets/data/sentences.js`, `words.js`, `grammar*.js` | Learning content |
+| `public/assets/data/vocab.js` | More words and sentences by topic |
+| `public/assets/js/words.js` | The Wörter page |
 | `public/assets/js/app.js` | Screens and routing |
 | `public/assets/js/exam.js` | Mock exams: practice and simulation |
 | `public/assets/js/scoring.js` | Points and pass mark |
