@@ -8,7 +8,7 @@
 .sw-back { display: inline-block; color: var(--ink); text-decoration: none; margin-bottom: 10px; font-weight: 700; }
 .sw-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-m); box-shadow: var(--shadow); padding: 16px; margin: 0 0 16px; }
 .sw-note, .sw-en { color: var(--muted); font-size: .9rem; }
-.de { font-family: var(--de); }
+.sw-root .de { font-family: var(--de); }
 
 .sw-guide-card { display: flex; gap: 12px; align-items: center; background: var(--ink-soft); color: var(--text); border-radius: var(--radius-m); padding: 14px 16px; text-decoration: none; margin-bottom: 16px; border: 1px solid var(--line); }
 .sw-guide-card small { color: var(--muted); }
@@ -110,3 +110,5 @@
   .sw-dl { grid-template-columns: 1fr; }
   .sw-dl dd { margin-bottom: 6px; }
 }
+
+.sw-wrap .sw-table th, .sw-wrap .sw-table td { white-space: normal; overflow-wrap: anywhere; }

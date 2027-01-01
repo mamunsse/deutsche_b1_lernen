@@ -6,6 +6,8 @@ import {
 } from "./lib.js";
 import { EXAM } from "../data/exam.js";
 import { MOCKTESTS, mockById } from "../data/mocktests.js";
+import { initExam, viewModell, afterModell, leaveModell, examList } from "./exam.js";
+import { renderSchreiben, leaveSchreiben } from "./schreiben.js";
 
 const $view = document.getElementById("view");
 const $nav = document.getElementById("nav");
@@ -22,6 +24,7 @@ const ICONS = {
   book: '<path d="M4 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z M20 4h-5a3 3 0 0 0-1 0" fill="none"/><path d="M14 7a3 3 0 0 1 3-3h3v14h-4a2 2 0 0 0-2 2" fill="none"/>',
   list: '<path d="M8 6h13M8 12h13M8 18h13" fill="none"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
   more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  exam: '<path d="M4 20h4L19 9l-4-4L4 16z" fill="none"/><path d="M13.5 6.5l4 4" fill="none"/>',
   check: '<path d="M5 12l5 5 9-10" fill="none"/>',
 };
 const icon = (name, label = "") =>
@@ -59,12 +62,14 @@ const NAV = [
   { href: "#/lernen", key: "lernen", label: "Lernen", icon: "list" },
   { href: "#/ueben", key: "ueben", label: "Üben", icon: "cards" },
   { href: "#/grammatik", key: "grammatik", label: "Grammatik", icon: "book" },
+  { href: "#/pruefung", key: "pruefung", label: "Prüfung", icon: "exam" },
   { href: "#/mehr", key: "mehr", label: "Mehr", icon: "more" },
 ];
-const MORE_KEYS = ["mehr", "gespeichert", "pruefung", "test", "fortschritt", "einstellungen"];
+const MORE_KEYS = ["mehr", "gespeichert", "fortschritt", "einstellungen"];
+const EXAM_KEYS = ["pruefung", "modell", "test", "schreiben"];
 
 function renderNav(active) {
-  const key = MORE_KEYS.includes(active) ? "mehr" : active;
+  const key = MORE_KEYS.includes(active) ? "mehr" : EXAM_KEYS.includes(active) ? "pruefung" : active;
   $nav.innerHTML = NAV.map(
     (n) => `<a href="${n.href}" class="${n.key === key ? "on" : ""}" ${n.key === key ? 'aria-current="page"' : ""}>${icon(n.icon)}<span>${n.label}</span></a>`
   ).join("");
@@ -72,6 +77,8 @@ function renderNav(active) {
 
 function route() {
   if (canSpeak()) speechSynthesis.cancel();
+  leaveModell();
+  leaveSchreiben();
   const { parts, params } = parseHash();
   const [a, b] = parts;
   renderNav(a || "");
@@ -83,7 +90,9 @@ function route() {
     case "ueben": html = b === "los" ? viewSession() : viewPracticeSetup(params); break;
     case "grammatik": html = b ? viewLesson(b) : viewGrammarList(); break;
     case "gespeichert": html = viewSaved(); break;
-    case "pruefung": html = viewExam(); break;
+    case "pruefung": html = b === "info" ? viewExam() : viewExamHub(); break;
+    case "modell": html = viewModell(parts, params); break;
+    case "schreiben": html = `<div class="sw-root" id="schreiben"></div>`; break;
     case "fortschritt": html = viewProgress(); break;
     case "einstellungen": html = viewSettings(); break;
     case "mehr": html = viewMore(); break;
@@ -91,10 +100,19 @@ function route() {
     default: html = `<section class="page"><h1>Seite nicht gefunden</h1><p><a href="#/">Zur Startseite</a></p></section>`;
   }
   $view.innerHTML = html;
+  if (a === "schreiben") renderSchreiben(document.getElementById("schreiben"), parts);
+  if (a === "modell") afterModell();
   if (!(a === "ueben" && b === "los")) window.scrollTo(0, 0);
   afterRender(a, b);
 }
 window.addEventListener("hashchange", route);
+initExam({
+  header, icon, itemRow, toast,
+  go(hash) {
+    if (location.hash === hash) route();
+    else location.hash = hash;
+  },
+});
 
 function afterRender(a, b) {
   const title = $view.querySelector("h1")?.textContent;
@@ -162,7 +180,7 @@ function viewHome() {
   const done = state.activity[today()] || 0;
   const goal = state.settings.goal;
   const st = streak();
-  const all = statsFor(ITEMS.filter((i) => i.kind !== "g"));
+  const all = statsFor(ITEMS.filter((i) => i.topic));
   const startHref = due ? "#/ueben?src=due" : "#/ueben?src=new";
   const topics = TOPICS.filter((t) => t.group === "alltag");
   return `<section class="page home">
@@ -194,8 +212,9 @@ function viewHome() {
     <h2>Prüfung</h2>
     <ul class="topic-grid">
       ${TOPICS.filter((t) => t.group === "pruefung").map(topicTile).join("")}
+      <li><a class="tile" href="#/pruefung"><span class="tile-ic">🎓</span><span class="tile-t">Ganze Prüfung</span><span class="tile-s">Lesen, Hören, Schreiben</span></a></li>
       <li><a class="tile" href="#/test"><span class="tile-ic">🧩</span><span class="tile-t">Modelltests Sprachbausteine</span><span class="tile-s">${MOCKTESTS.length} Tests · Teil 1 + 2</span></a></li>
-      <li><a class="tile" href="#/pruefung"><span class="tile-ic">📝</span><span class="tile-t">So läuft die Prüfung</span><span class="tile-s">Aufbau & Tipps</span></a></li>
+      <li><a class="tile" href="#/pruefung/info"><span class="tile-ic">📝</span><span class="tile-t">So läuft die Prüfung</span><span class="tile-s">Aufbau & Tipps</span></a></li>
     </ul>
   </section>`;
 }
@@ -599,10 +618,29 @@ function viewSaved() {
   </section>`;
 }
 
+function viewExamHub() {
+  const row = (href, ic, t, s) => `<li><a href="${href}"><span class="tile-ic" aria-hidden="true">${ic}</span><span class="tl-main"><span class="tile-t">${t}</span><span class="tile-s">${s}</span></span></a></li>`;
+  return `<section class="page">
+    ${header("Prüfung", "", "Trainiere für telc Deutsch B1")}
+    <h2>Ganze Prüfung</h2>
+    <ul class="topic-list">${examList()}</ul>
+    <h2>Mehr Übungen nach Prüfungsteil</h2>
+    <ul class="topic-list">
+      ${row("#/test", "🧩", "Sprachbausteine", `${MOCKTESTS.length} Tests, Teil 1 und 2`)}
+      ${row("#/schreiben", "✉️", "Schreiben", "10 Übungen mit Musterlösung und Strategie")}
+      ${row("#/lernen/sprechen1", "🗣️", "Sprechen 1", "Kontaktaufnahme")}
+      ${row("#/lernen/sprechen2", "💬", "Sprechen 2", "Über ein Thema sprechen")}
+      ${row("#/lernen/sprechen3", "🤝", "Sprechen 3", "Gemeinsam etwas planen")}
+    </ul>
+    <h2>Gut zu wissen</h2>
+    <ul class="topic-list">${row("#/pruefung/info", "📝", "So läuft die Prüfung", "Aufbau, Tipps, Musterbrief")}</ul>
+  </section>`;
+}
+
 function viewExam() {
   const date = new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
   return `<section class="page exam">
-    ${header("telc Deutsch B1", "#/mehr", "Aufbau der Prüfung und Tipps")}
+    ${header("telc Deutsch B1", "#/pruefung", "Aufbau der Prüfung und Tipps")}
     <p class="prose">${esc(EXAM.intro)}</p>
     <div class="parts">
       ${EXAM.parts.map((p) => `<details class="part">
@@ -628,7 +666,7 @@ function viewProgress() {
   const days = [];
   for (let k = 13; k >= 0; k--) days.push(today(-k));
   const max = Math.max(1, ...days.map((d) => state.activity[d] || 0));
-  const all = statsFor(ITEMS.filter((i) => i.kind !== "g"));
+  const all = statsFor(ITEMS.filter((i) => i.topic));
   const boxes = [0, 0, 0, 0, 0, 0];
   Object.values(state.srs).forEach((c) => boxes[c.box]++);
   return `<section class="page">
@@ -704,8 +742,6 @@ function viewSettings() {
 function viewMore() {
   const links = [
     ["#/gespeichert", "⭐", "Gespeichert", `${Object.keys(state.saved).length} Sätze und Wörter`],
-    ["#/test", "🧩", "Modelltests Sprachbausteine", `${MOCKTESTS.length} Tests im telc-Format`],
-    ["#/pruefung", "📝", "telc-Prüfung", "Aufbau, Tipps, Musterbrief"],
     ["#/fortschritt", "📈", "Fortschritt", "Serie, Lernkasten, Themen"],
     ["#/einstellungen", "⚙️", "Einstellungen", "Anzeige, Stimme, Backup"],
   ];
@@ -726,7 +762,7 @@ let mockTimer;
 
 function viewMockList() {
   return `<section class="page">
-    ${header("Modelltests", "#/mehr", "Sprachbausteine Teil 1 und 2 im telc-B1-Format")}
+    ${header("Modelltests", "#/pruefung", "Sprachbausteine Teil 1 und 2 im telc-B1-Format")}
     <p class="note">Eigene Übungstexte im Format der Prüfung – keine echten Prüfungsaufgaben. Teil 1: 10 Lücken mit a, b, c. Teil 2: 10 Lücken, 15 Wörter, 5 Wörter bleiben übrig.</p>
     <ul class="topic-list">
       ${MOCKTESTS.map((t) => {
@@ -962,10 +998,10 @@ document.addEventListener("click", (e) => {
       break;
     }
     case "reset":
-      if (confirm("Wirklich den ganzen Fortschritt und alle gespeicherten Sätze löschen?")) {
+      if (confirm("Wirklich den ganzen Fortschritt und alle gespeicherten Sätze, Texte und Prüfungsergebnisse löschen?")) {
         resetProgress();
         toast("Fortschritt gelöscht");
-        route();
+        setTimeout(() => location.reload(), 600);
       }
       break;
   }
@@ -1039,9 +1075,8 @@ document.addEventListener("change", (e) => {
     t.files[0].text().then((txt) => {
       try {
         importData(txt);
-        applyTheme();
         toast("Backup geladen");
-        route();
+        setTimeout(() => location.reload(), 600);
       } catch (err) {
         toast(err.message || "Die Datei konnte nicht gelesen werden.");
       }

@@ -1,0 +1,15 @@
+{
+  "name": "deutsche-b1-lernen",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "test": "node --test tests/unit/*.test.js",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
+  },
+  "engines": { "node": ">=20" }
+}

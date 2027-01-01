@@ -1,5 +1,5 @@
 // Offline support: network first (so updates show immediately), cache as fallback.
-const CACHE = "b1-lernen-v3";
+const CACHE = "b1-lernen-v4";
 const SHELL = [
   "/",
   "/assets/styles.css",
@@ -15,7 +15,15 @@ const SHELL = [
   "/assets/data/writing.js",
   "/assets/js/schreiben.js",
   "/assets/schreiben.css",
+  "/assets/js/exam.js",
+  "/assets/js/scoring.js",
+  "/assets/js/audio.js",
+  "/assets/exam.css",
+  "/assets/data/exams/index.js",
+  "/assets/data/exams/exam1.js",
   "/icon.svg",
+  "/icon-192.png",
+  "/icon-512.png",
   "/manifest.webmanifest",
 ];
 

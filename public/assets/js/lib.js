@@ -4,6 +4,7 @@ import { SENTENCES } from "../data/sentences.js";
 import { WORDS } from "../data/words.js";
 import { GRAMMAR_1 } from "../data/grammar1.js";
 import { GRAMMAR_2 } from "../data/grammar2.js";
+import { EXAMS } from "../data/exams/index.js";
 
 export { TOPICS, topicById };
 export const GRAMMAR = [...GRAMMAR_1, ...GRAMMAR_2];
@@ -20,7 +21,7 @@ export function hash(str) {
 }
 
 // ---------- content index ----------
-// Item: { id, kind: "s" | "w" | "g", de, en, topic, grammar: [], plural? }
+// Item: { id, kind: "s" | "w" | "g" | "v" (exam vocabulary), de, en, topic, grammar: [], plural? }
 export const ITEMS = [];
 for (const [topic, list] of Object.entries(SENTENCES)) {
   for (const [de, en, grammar] of list) {
@@ -37,6 +38,17 @@ for (const [topic, list] of Object.entries(WORDS)) {
 for (const g of GRAMMAR) {
   for (const [de, en] of g.examples) {
     ITEMS.push({ id: `g-${hash(de)}`, kind: "g", de, en, topic: null, grammar: [g.id] });
+  }
+}
+const seenVocab = new Set();
+for (const exam of EXAMS) {
+  for (const part of Object.values(exam)) {
+    for (const [de, en] of part?.vocab || []) {
+      const id = `v-${hash(de)}`;
+      if (seenVocab.has(id)) continue;
+      seenVocab.add(id);
+      ITEMS.push({ id, kind: "v", de, en, topic: null, grammar: [] });
+    }
   }
 }
 export const itemById = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
@@ -92,16 +104,29 @@ export function save() {
   }
 }
 
+// Writing drafts and exam results live in their own keys; a backup contains all of them.
+const EXTRA_KEYS = { schreiben: "b1-schreiben-v1", pruefungen: "b1-exam-v1" };
+
 export function exportData() {
-  return JSON.stringify({ app: "b1-lernen", version: 1, exported: new Date().toISOString(), ...state }, null, 2);
+  const extra = {};
+  for (const [name, key] of Object.entries(EXTRA_KEYS)) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw) extra[name] = JSON.parse(raw);
+    } catch {
+      /* skip unreadable data */
+    }
+  }
+  return JSON.stringify({ app: "b1-lernen", version: 2, exported: new Date().toISOString(), ...state, ...extra }, null, 2);
 }
 
 export function importData(text) {
   const data = JSON.parse(text);
-  if (data.app !== "b1-lernen") throw new Error("Diese Datei ist kein Backup dieser App.");
+  if (data?.app !== "b1-lernen") throw new Error("Diese Datei ist kein Backup dieser App.");
   for (const k of ["saved", "srs", "activity", "quiz", "mock"]) state[k] = data[k] || {};
   state.settings = { ...DEFAULTS.settings, ...(data.settings || {}) };
   save();
+  for (const [name, key] of Object.entries(EXTRA_KEYS)) if (data[name]) localStorage.setItem(key, JSON.stringify(data[name]));
 }
 
 export function resetProgress() {
@@ -111,6 +136,7 @@ export function resetProgress() {
   state.quiz = {};
   state.mock = {};
   save();
+  for (const key of Object.values(EXTRA_KEYS)) localStorage.removeItem(key);
 }
 
 export function toggleSaved(id) {

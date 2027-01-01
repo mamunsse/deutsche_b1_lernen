@@ -19,77 +19,18 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const nl = (t) => esc(t).replace(/\n/g, "<br>");
 const LP_COL = ["", "lp1", "lp2", "lp3", "lp4"];
 
-// ---------- container ----------
-const $view = document.getElementById("view");
-const $root = document.createElement("main");
-$root.id = "schreiben";
-$root.className = "sw-root";
-$root.tabIndex = -1;
-$root.hidden = true;
-$view.after($root);
-
+// ---------- entry, called by the router in app.js ----------
+let $root = null;
 let timer = null;
-const isMine = () => location.hash.startsWith(ROUTE);
 
-function show() {
-  if (!isMine()) {
-    if (!$root.hidden) { $root.hidden = true; $view.hidden = false; stopTimer(); }
-    markNav();
-    return;
-  }
-  $view.hidden = true;
-  $root.hidden = false;
-  const parts = location.hash.slice(2).split("/"); // ["schreiben", ...]
+export function renderSchreiben(el, parts) {
+  $root = el;
   stopTimer();
   if (parts[1] === "guide") renderGuide();
   else if (parts[1] && parts[2]) renderTask(+parts[1], parts[2]);
   else renderList();
-  markNav();
-  window.scrollTo(0, 0);
 }
-
-// ---------- nav entry (cloned from the app's own nav so it matches) ----------
-const $nav = document.getElementById("nav");
-function markNav() {
-  const mine = $nav.querySelector("[data-schreiben]");
-  if (!mine) return;
-  if (isMine()) {
-    $nav.querySelectorAll("a").forEach((a) => {
-      if (a === mine) return;
-      a.removeAttribute("aria-current");
-      a.classList.remove("active", "is-active", "on", "current");
-    });
-    mine.setAttribute("aria-current", "page");
-  } else {
-    mine.removeAttribute("aria-current");
-    mine.classList.remove("active", "is-active", "on", "current");
-  }
-}
-function ensureNav() {
-  if ($nav.querySelector("[data-schreiben]")) return markNav();
-  const links = [...$nav.querySelectorAll('a[href^="#/"]')];
-  if (!links.length) return;
-  const tpl = links.find((a) => /test|exam|pruef|prüf/i.test(a.getAttribute("href"))) || links[links.length - 1];
-  const a = tpl.cloneNode(true);
-  a.dataset.schreiben = "1";
-  a.href = ROUTE;
-  a.removeAttribute("aria-current");
-  a.classList.remove("active", "is-active", "on", "current");
-  const svg = a.querySelector("svg");
-  if (svg) svg.innerHTML = PEN;
-  // replace the label text (deepest non-empty text node)
-  const walker = document.createTreeWalker(a, NodeFilter.SHOW_TEXT);
-  let last = null;
-  while (walker.nextNode()) if (walker.currentNode.nodeValue.trim()) last = walker.currentNode;
-  if (last) last.nodeValue = "Schreiben";
-  else a.append("Schreiben");
-  a.setAttribute("aria-label", "Schreiben");
-  a.title = "Schreiben – telc B1";
-  tpl.after(a);
-  markNav();
-}
-new MutationObserver(() => ensureNav()).observe($nav, { childList: true, subtree: true });
-ensureNav();
+export const leaveSchreiben = () => stopTimer();
 
 // ---------- list ----------
 function renderList() {
@@ -97,6 +38,7 @@ function renderList() {
   const done = (k) => s.best[k] != null ? `<span class="sw-badge">${s.best[k]}/45</span>` : "";
   $root.innerHTML = `
   <div class="sw-wrap">
+    <a class="sw-back" href="#/pruefung">‹ Prüfung</a>
     <header class="sw-head">
       <p class="sw-kicker">telc Deutsch B1 · Schriftlicher Ausdruck</p>
       <h1>Schreiben</h1>
@@ -226,7 +168,7 @@ function renderTask(id, ab) {
         <button class="sw-btn" id="sw-timer" type="button">▶ 30:00</button>
         <span id="sw-count" class="sw-count">0 Wörter</span>
       </div>
-      <textarea id="sw-text" class="sw-text" lang="de" spellcheck="false" placeholder="${formal ? "Leipzig, 13.10.2026\nBetreff: …\n\nSehr geehrte Damen und Herren,\n…" : "Leipzig, 13.10.2026\n\nLiebe/r …,\n…"}">${esc(s.drafts[key] || "")}</textarea>
+      <textarea id="sw-text" class="sw-text" lang="de" spellcheck="false" placeholder="${formal ? "Berlin, 15.03.2027\nBetreff: …\n\nSehr geehrte Damen und Herren,\n…" : "Berlin, 15.03.2027\n\nLiebe/r …,\n…"}">${esc(s.drafts[key] || "")}</textarea>
       <div class="sw-umlaut" aria-label="Sonderzeichen">${["ä", "ö", "ü", "ß", "Ä", "Ö", "Ü", "„", "“"].map((c) => `<button type="button" data-ch="${c}">${c}</button>`).join("")}</div>
       <ul id="sw-live" class="sw-live"></ul>
       <button class="sw-btn sw-primary" id="sw-check" type="button">Fertig – bewerten</button>
@@ -340,9 +282,3 @@ function renderTask(id, ab) {
 }
 
 function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
-
-// ---------- routing ----------
-// app.js renders into #view on every hash change; we simply take over the screen for our routes.
-window.addEventListener("hashchange", () => setTimeout(show, 0));
-new MutationObserver(() => { if (isMine() && !$view.hidden) show(); }).observe($view, { childList: true });
-setTimeout(show, 0);
